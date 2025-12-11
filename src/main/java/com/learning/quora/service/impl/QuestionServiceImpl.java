@@ -3,7 +3,10 @@ package com.learning.quora.service.impl;
 import com.learning.quora.adapter.QuestionAdapter;
 import com.learning.quora.dto.QuestionRequestDTO;
 import com.learning.quora.dto.QuestionResponseDTO;
+import com.learning.quora.enums.TargetType;
+import com.learning.quora.events.ViewCountEvent;
 import com.learning.quora.models.Question;
+import com.learning.quora.producers.KafkaEventProducer;
 import com.learning.quora.repository.QuestionRepository;
 import com.learning.quora.service.QuestionService;
 import com.learning.quora.utils.CursorUtils;
@@ -19,9 +22,11 @@ import java.time.LocalDateTime;
 @Service
 public class QuestionServiceImpl implements QuestionService {
     private final QuestionRepository questionRepository;
+    private final KafkaEventProducer kafkaEventProducer;
 
-    public QuestionServiceImpl(QuestionRepository questionRepository) {
+    public QuestionServiceImpl(QuestionRepository questionRepository, KafkaEventProducer kafkaEventProducer) {
         this.questionRepository = questionRepository;
+        this.kafkaEventProducer = kafkaEventProducer;
     }
 
     @Override
@@ -51,19 +56,30 @@ public class QuestionServiceImpl implements QuestionService {
     public Flux<QuestionResponseDTO> getAllQuestions(String cursor, int size) {
         Pageable pageable = PageRequest.of(0, size);
 
-        if(!CursorUtils.isValidCursor(cursor)){
+        if (!CursorUtils.isValidCursor(cursor)) {
             return questionRepository.findTop10ByOrderByCreatedAtAsc()
                     .take(3)
                     .map(question -> (QuestionAdapter.toQuestionResponseDTO(question)))
                     .doOnError((error) -> System.out.println("Error fetching the Questions" + error))
                     .doOnComplete(() -> System.out.println("Successfully fetched the Questions"));
-        }else{
+        } else {
             LocalDateTime cursorTimestamp = CursorUtils.parseCursor(cursor);
             return questionRepository.findByCreatedAtGreaterThanOrderByCreatedAtAsc(cursorTimestamp, pageable)
                     .map(QuestionAdapter::toQuestionResponseDTO)
                     .doOnError(error -> System.out.println("Error fetching the questions : " + error))
                     .doOnComplete(() -> System.out.println("Successfully fetched the Questions"));
         }
+    }
+
+    public Mono<QuestionResponseDTO> getQuestionById(String id) {
+        return questionRepository.findById(id)
+                .map(QuestionAdapter::toQuestionResponseDTO)
+                .doOnError(error -> System.out.println("Error fetching question : " + error.getMessage()))
+                .doOnSuccess(response -> {
+                    System.out.println("Response : " + response);
+                    ViewCountEvent viewCountEvent = new ViewCountEvent(id, TargetType.QUESTION, LocalDateTime.now());
+                    kafkaEventProducer.publishViewCountEvent(viewCountEvent);
+                });
     }
 
 }
