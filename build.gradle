@@ -39,6 +39,12 @@ dependencies {
     //Kafka
     implementation 'org.springframework.kafka:spring-kafka'
 
+    //Elastic Search
+    implementation 'co.elastic.clients:elasticsearch-java:8.12.2'
+
+    // Required JSON mapper
+    implementation 'com.fasterxml.jackson.core:jackson-databind'
+
 }
 
 tasks.named('test') {

@@ -11,4 +11,6 @@ public interface QuestionService {
     public Flux<QuestionResponseDTO> searchQuestion(String searchTerm, int page, int size);
 
     public Flux<QuestionResponseDTO> getAllQuestions(String cursor, int size);
+
+    Mono<QuestionResponseDTO> getQuestionById(String id);
 }

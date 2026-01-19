@@ -9,6 +9,8 @@ import org.springframework.web.bind.annotation.*;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
+import java.util.UUID;
+
 @RestController
 @RequestMapping("/api/questions")
 public class QuestionController {
@@ -37,5 +39,12 @@ public class QuestionController {
             return questionService.getAllQuestions(cursor, size)
                     .doOnError(error -> System.out.println("Error fetching all questions " + error))
                     .doOnComplete(() -> System.out.println("Successfully fetched all the questions"));
+    }
+
+    @GetMapping("/{id}")
+    public  Mono<QuestionResponseDTO> getQuestionById(@PathVariable String id){
+        return questionService.getQuestionById(id)
+                .doOnError(error -> System.out.print("error in getting Question by id : " + error.getMessage()))
+                .doOnSuccess(question -> System.out.println("Question fetched Successfully"));
     }
 }
